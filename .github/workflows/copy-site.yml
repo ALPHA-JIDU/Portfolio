@@ -1,0 +1,43 @@
+name: Copy my site
+on: workflow_dispatch
+permissions:
+  contents: write
+  pages: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download files
+        run: |
+          SITE=https://hasib.site
+          get() {
+            mkdir -p "$(dirname "$1")"
+            if curl -fsSL --retry 3 -o "$1" "$SITE/$1" && { [ "$1" = index.html ] || ! head -c 200 "$1" | grep -qiE '<!doctype html|<html'; }; then
+              echo "OK      $1"
+            else
+              rm -f "$1"; echo "MISSING $1"
+            fi
+          }
+          get index.html
+          test -f index.html
+          for f in $(grep -oE 'assets/[A-Za-z0-9_-]+\.(js|css)' index.html | sort -u); do get "$f"; done
+          JS=$(ls assets/*.js)
+          for f in $(grep -ohE 'assets/[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp|svg|mp4|webm|woff2)' $JS assets/*.css | sort -u); do get "$f"; done
+          get favicon.svg
+          get og.jpg
+          for n in meniscus lucid sigil quarto parachute quench; do
+            get reels/$n.jpg
+            get reels/$n.mp4
+          done
+          cp index.html 404.html
+      - name: Save and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git diff --cached --quiet || git commit -m "Copy site files"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "Turn on Pages in Settings"
