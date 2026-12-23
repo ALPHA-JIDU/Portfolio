@@ -30,6 +30,17 @@ jobs:
             get reels/$n.jpg
             get reels/$n.mp4
           done
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          files = [Path("index.html"), *Path("assets").glob("*.js"), *Path("assets").glob("*.css")]
+          for path in files:
+              content = path.read_text()
+              content = re.sub(r'''(?<=[("'`(])/(assets/)''', r"/Portfolio/\1", content)
+              content = content.replace('href="/favicon.svg"', 'href="/Portfolio/favicon.svg"')
+              path.write_text(content)
+          PY
           cp index.html 404.html
       - name: Save and publish
         env:
